@@ -711,18 +711,22 @@
       position: fixed;
       bottom: 20px;
       left: 50%;
-      transform: translateX(-50%) translateY(20px);
+      transform: translateX(-50%) translateY(18px);
       background: var(--tooltip-bg);
       color: var(--tooltip-ink);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      padding: 9px 16px;
-      border-radius: 999px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+      line-height: 1.3;
       opacity: 0;
       pointer-events: none;
       transition: all 0.2s ease;
-      z-index: 50;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      z-index: 60;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -1010,6 +1014,48 @@
         color: var(--accent);
         background: var(--accent-bg);
       }
+
+      /* Mobile Add Goal & Add Habit form polish */
+      #addGoalForm, #addHabitForm {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+      }
+      #addGoalForm input {
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+      #addGoalForm select {
+        width: 100%;
+        min-height: 40px;
+      }
+      #addGoalForm button, #addHabitForm button {
+        min-height: 40px;
+        white-space: nowrap;
+      }
+      #addHabitForm input {
+        min-height: 40px;
+      }
+      /* Clean balanced month bar actions on mobile */
+      .month-bar > div:last-child {
+        width: 100%;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .month-bar .btn-soft {
+        width: 100%;
+        text-align: center;
+        min-height: 36px;
+      }
+      /* Bigger tap-friendly chart controls on mobile */
+      .range-btn { min-height: 32px; padding: 6px 10px; }
+      .target-select { min-height: 34px; }
+      .link-chip { min-height: 32px; padding: 5px 11px; display: inline-flex; align-items: center; }
+      .step-chk { width: 24px; height: 24px; border-radius: 7px; }
+      .step-item { padding: 8px 10px; }
+      .m-del-btn { width: 36px; height: 36px; }
+      .habit-del { min-width: 28px; min-height: 28px; }
     }
   </style>
   <meta name="theme-color" content="#0b0f19">
@@ -1271,7 +1317,7 @@
 
   <script>
     const STORAGE_KEY = "habitflow_v2";
-    const TODAY = new Date(2026, 11, 17);
+    const _now = new Date(); const TODAY = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate());
     const MONTHS_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
     const DOW_SHORT = ["S","M","T","W","T","F","S"];
     const DOW_CAL = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -1297,7 +1343,7 @@
         pSelf: "Self-Care", pEat: "Eat Better", pSleep: "Better Sleep",
         phSelf: "e.g., Less phone, skincare, daily walk...", phEat: "e.g., Follow diet plan, avoid junk...", phSleep: "e.g., No phone in bed, sleep by 11 PM...",
         resetData: "Reset Data", confirmReset: "Click again to reset",
-        sampleMsg: "Sample data loaded — switch 1D / 1W / 1M / 1Q!", resetMsg: "All data cleared.",
+        sampleMsg: "Sample data loaded! Try 1D/1W/1M/1Q", resetMsg: "All data cleared.",
         emptyChart: "Tap a few ✓ marks in Tracker (or click 'Try sample data') to plot your growth curve.",
         doneWord: "done", emptyGoals: "Add your first big goal above to start breaking it into steps!"
       },
@@ -1321,7 +1367,7 @@
         pSelf: "Self-Care", pEat: "Acha Khana", pSleep: "Better Sleep",
         phSelf: "e.g., Kam phone, daily walk, skincare...", phEat: "e.g., Diet follow, junk avoid...", phSleep: "e.g., Bed pe phone nahi, 11 PM tak sona...",
         resetData: "Reset Data", confirmReset: "Pakka reset?",
-        sampleMsg: "Sample data aa gaya — 1D / 1W / 1M / 1Q check karo!", resetMsg: "Saara data clear ho gaya.",
+        sampleMsg: "Sample loaded! 1D/1W/1M/1Q dekho", resetMsg: "Saara data clear ho gaya.",
         emptyChart: "Growth graph dekhne ke liye Tracker me ✓ lagao ya 'Sample data try karo' dabao.",
         doneWord: "done", emptyGoals: "Upar apna pehla bada goal add karke uske chhote steps banao!"
       }
@@ -1693,7 +1739,11 @@
       }
       if (range === "1M") {
         const dim = daysInMonth(state.year, state.month);
-        for (let d = 1; d <= dim; d++) {
+        const isCurMonth = state.year === TODAY.getFullYear() && state.month === TODAY.getMonth();
+        const isFutureMonth = state.year > TODAY.getFullYear() || (state.year === TODAY.getFullYear() && state.month > TODAY.getMonth());
+        if (isFutureMonth) return pts;
+        const maxPlotDay = isCurMonth ? TODAY.getDate() : dim;
+        for (let d = 1; d <= maxPlotDay; d++) {
           const s = getDayScore(state.year, state.month, d);
           pts.push({ label: String(d), pct: s.pct, detail: `${d} ${MONTHS_EN[state.month].slice(0,3)}: ${s.done}/${s.total} (${s.pct}%)` });
         }
@@ -1729,7 +1779,9 @@
       const hasAnyData = Object.keys(state.records).length > 0;
       const gradId = `grad_${svgId}`;
 
-      let html = `<defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${accentCol}" stop-opacity="0.32"/><stop offset="100%" stop-color="${accentCol}" stop-opacity="0.02"/></linearGradient></defs>`;
+      const preTrendUp = pts.length > 1 ? pts[pts.length - 1].pct >= pts[0].pct : true;
+      const fillCol = preTrendUp ? accentCol : redCol;
+      let html = `<defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${fillCol}" stop-opacity="0.30"/><stop offset="100%" stop-color="${fillCol}" stop-opacity="0.02"/></linearGradient></defs>`;
       [0, 25, 50, 75, 100].forEach((val) => {
         const y = padT + ((100 - val) / 100) * plotH;
         html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridCol}" stroke-width="1"/>`;
@@ -1748,7 +1800,7 @@
         `;
       }
 
-      if (!hasAnyData) {
+      if (!hasAnyData || pts.length === 0) {
         html += targetLineSvg;
         html += `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="13" fill="${mutedCol}">${escapeHtml(t().emptyChart)}</text>`;
         svg.innerHTML = html;
